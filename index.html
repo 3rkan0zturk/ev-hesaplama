@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<link rel="manifest" href="manifest.json">
+    <title>EV Mobil Panel</title>
+    <style>
+        :root {
+            --bg: #121212; --card: #1e1e24; --text-dark: #f8fafc; --text-light: #94a3b8;
+            --accent: #2b2b36; --border: #3f3f4e; --dyn-color: #10b981; --spd-color: #3b82f6;
+        }
+
+        body {
+            font-family: -apple-system, sans-serif;
+            background-color: var(--bg);
+            color: var(--text-dark);
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            overflow: hidden; /* Kaydırmayı engeller */
+            display: flex;
+            justify-content: center;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 500px;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            padding: 12px;
+            box-sizing: border-box;
+            gap: 10px; /* Elemanlar arası sıkı boşluk */
+        }
+
+        h1 { font-size: 1.1rem; text-align: center; margin: 0; color: #f1f5f9; }
+
+        /* İnce Batarya Çubuğu */
+        .battery-bar {
+            height: 20px;
+            background: var(--border);
+            border-radius: 10px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.5);
+        }
+        .battery-fill {
+            height: 100%; width: 50%;
+            background-color: var(--dyn-color);
+            transition: width 0.3s, background-color 0.3s;
+        }
+        .battery-text {
+            position: absolute; inset: 0;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 0.8rem; font-weight: 800; text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
+        }
+
+        /* Başlıklar ve Giriş Alanları */
+        .section-title {
+            font-size: 0.65rem; color: var(--text-light); text-transform: uppercase;
+            border-bottom: 1px solid var(--border); padding-bottom: 2px; margin-top: 2px;
+        }
+        
+        .input-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+        .input-group { display: flex; flex-direction: column; }
+        .input-group label { font-size: 0.6rem; color: var(--text-light); margin-bottom: 2px; }
+        .input-group input {
+            width: 100%; padding: 6px; background: var(--accent); color: white;
+            border: 1px solid var(--border); border-radius: 6px; font-size: 0.85rem; outline: none; box-sizing: border-box;
+        }
+
+        /* Slider'lar */
+        .slider-box {
+            background: var(--accent); padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border);
+        }
+        .slider-header { display: flex; justify-content: space-between; font-size: 0.75rem; margin-bottom: 6px; align-items: center;}
+        .slider-val { font-weight: bold; font-size: 1rem; color: var(--dyn-color); }
+        input[type="range"] { width: 100%; height: 6px; background: var(--border); border-radius: 3px; outline: none; -webkit-appearance: none; margin: 0;}
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: white; border: 4px solid var(--dyn-color); }
+
+        /* Sonuç Kartları (Esneklik kaldırıldı, yükseklik sınırlandırıldı) */
+        .results-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 8px; 
+            margin-top: 5px;
+        }
+        .res-card {
+            background: var(--accent); border-radius: 12px; border: 1px solid var(--border);
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            padding: 10px; /* Kart yüksekliğini belirleyen kompakt boşluk */
+        }
+        .res-card.drive { border-color: rgba(59, 130, 246, 0.4); }
+        .res-card.charge { border-color: rgba(245, 158, 11, 0.4); }
+        
+        .res-label { font-size: 0.6rem; color: var(--text-light); text-transform: uppercase; margin-bottom: 4px; text-align: center;}
+        .res-value { font-size: 1.2rem; font-weight: 800; color: white; }
+        .unit { font-size: 0.75rem; font-weight: normal; color: var(--text-light); }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <h1>EV Kontrol</h1>
+
+    <div class="battery-bar">
+        <div class="battery-fill" id="batteryFill"></div>
+        <div class="battery-text" id="batteryPercText">%50</div>
+    </div>
+
+    <div class="section-title">Araç & Şarj Altyapısı</div>
+    <div class="input-row">
+        <div class="input-group"><label>Batarya(kWh)</label><input type="number" id="cap" value="81.4" step="0.1"></div>
+        <div class="input-group"><label>Fiyat(TL)</label><input type="number" id="price" value="2.2" step="0.01"></div>
+        <div class="input-group"><label>Güç(kW)</label><input type="number" id="pwr" value="11" step="0.1"></div>
+    </div>
+
+    <div class="section-title">Geçmiş Sürüş Verisi</div>
+    <div class="input-row">
+        <div class="input-group"><label>Mesafe(km)</label><input type="number" id="refDist" value="198.9" step="0.1"></div>
+        <div class="input-group"><label>Süre(Sa)</label><input type="number" id="refTime" value="3" step="0.1"></div>
+        <div class="input-group"><label>Tüketim</label><input type="number" id="refCons" value="14.7" step="0.1"></div>
+    </div>
+
+    <div class="slider-box">
+        <div class="slider-header"><span style="color:#94a3b8">Mevcut Şarj</span><span class="slider-val" id="percDisplay">%50</span></div>
+        <input type="range" id="perc" min="0" max="100" value="50">
+    </div>
+
+    <div class="slider-box" style="border-color: rgba(59, 130, 246, 0.3);">
+        <div class="slider-header"><span style="color:#94a3b8">Hedef Hız</span><span class="slider-val" id="speedDisplay" style="color:var(--spd-color)">66 km/s</span></div>
+        <input type="range" id="simSpeed" min="30" max="160" value="66">
+    </div>
+
+    <div class="results-grid">
+        <div class="res-card drive">
+            <div class="res-label">Dinamik Tüketim</div>
+            <div class="res-value" id="resDynCons">0 <span class="unit">kWh</span></div>
+        </div>
+        <div class="res-card drive">
+            <div class="res-label">Kalan Menzil</div>
+            <div class="res-value" id="resRange">0 <span class="unit">km</span></div>
+        </div>
+        <div class="res-card charge">
+            <div class="res-label">%100 Dolum Süresi</div>
+            <div class="res-value" id="resTime">0 <span class="unit">sa</span></div>
+        </div>
+        <div class="res-card charge">
+            <div class="res-label">Dolum Maliyeti</div>
+            <div class="res-value" id="resCost">0 <span class="unit">TL</span></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const ids = ['cap', 'price', 'pwr', 'refDist', 'refTime', 'refCons', 'perc', 'simSpeed'];
+    const el = {}; ids.forEach(id => el[id] = document.getElementById(id));
+    
+    const d = {
+        perc: document.getElementById('percDisplay'), spd: document.getElementById('speedDisplay'),
+        battT: document.getElementById('batteryPercText'), dynC: document.getElementById('resDynCons'),
+        rng: document.getElementById('resRange'), time: document.getElementById('resTime'),
+        cost: document.getElementById('resCost'), battF: document.getElementById('batteryFill')
+    };
+    const root = document.documentElement.style;
+
+    function calc() {
+        const v = {}; ids.forEach(id => v[id] = parseFloat(el[id].value) || 0);
+        
+        // Renk
+        const hue = v.perc * 1.2; 
+        root.setProperty('--dyn-color', `hsl(${hue}, 85%, 50%)`);
+        
+        // Arayüz
+        d.perc.innerText = `%${v.perc}`; d.battT.innerText = `%${v.perc}`;
+        d.battF.style.width = `${v.perc}%`; d.spd.innerText = `${v.simSpeed} km/s`;
+
+        // Sürüş
+        const refAvgSpeed = (v.refDist / (v.refTime||1)) || 1; 
+        const speedRatio = v.simSpeed / refAvgSpeed;
+        const dynCons = (v.refCons||0) * (0.6 + 0.4 * Math.pow(speedRatio, 1.6));
+        const curEnergy = v.cap * (v.perc / 100);
+        const range = dynCons > 0 ? (curEnergy / dynCons) * 100 : 0;
+
+        // Şarj
+        const toFill = v.cap - curEnergy;
+        if (v.pwr > 0 && toFill > 0) {
+            const ht = toFill / v.pwr; const h = Math.floor(ht); const m = Math.round((ht - h) * 60);
+            d.time.innerHTML = `${h}<span class="unit">sa</span> ${m}<span class="unit">dk</span>`;
+        } else { d.time.innerHTML = `0 <span class="unit">sa</span>`; }
+
+        // Yazdır
+        d.dynC.innerHTML = `${dynCons.toFixed(1)} <span class="unit">kWh</span>`;
+        d.rng.innerHTML = `${range.toFixed(0)} <span class="unit">km</span>`;
+        d.cost.innerHTML = `${(toFill * v.price).toFixed(1)} <span class="unit">TL</span>`;
+
+        localStorage.setItem('ev_mob_data', JSON.stringify(v));
+    }
+
+    function init() {
+        const s = localStorage.getItem('ev_mob_data');
+        if (s) { try { const jd = JSON.parse(s); Object.keys(jd).forEach(k => { if(el[k]) el[k].value = jd[k]; }); } catch(e){} }
+        calc();
+    }
+
+    ids.forEach(id => el[id].addEventListener('input', calc));
+    window.onload = init;
+</script>
+
+</body>
+</html>
